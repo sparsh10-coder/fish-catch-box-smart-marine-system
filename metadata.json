@@ -1,0 +1,6 @@
+{
+  "name": "FISH CATCH BOX",
+  "description": "Smart Marine Monitoring & Selective Collection System with AI detection simulation, sonar analytics, chamber load tracking, gate control, and full-stack Express + Supabase architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
