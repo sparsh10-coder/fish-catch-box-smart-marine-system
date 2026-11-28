@@ -8,9 +8,11 @@ import type {
 } from '../shared/types';
 
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const controlApiKey = (import.meta as ImportMeta & { env?: { VITE_CONTROL_API_KEY?: string } }).env?.VITE_CONTROL_API_KEY;
   const res = await fetch(url, {
     headers: {
       'Content-Type': 'application/json',
+      ...(controlApiKey ? { 'x-api-key': controlApiKey } : {}),
       ...(options?.headers ?? {}),
     },
     ...options,

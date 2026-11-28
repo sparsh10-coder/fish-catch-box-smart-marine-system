@@ -11,6 +11,22 @@ const PORT = Number(process.env.PORT) || 3000;
 const VALID_MODES = new Set<OperatingMode>(['SMART', 'MANUAL']);
 const VALID_SEVERITIES = new Set<EventSeverity>(['INFO', 'SUCCESS', 'WARNING', 'CRITICAL']);
 const VALID_SPEEDS = new Set<SimulationSpeed>(['SLOW', 'NORMAL', 'FAST']);
+const CONTROL_API_KEY = process.env.CONTROL_API_KEY?.trim();
+
+function requireControlApiKey(req: Request, res: Response, next: NextFunction): void {
+  if (!CONTROL_API_KEY) {
+    next();
+    return;
+  }
+
+  const suppliedKey = req.header('x-api-key');
+  if (suppliedKey === CONTROL_API_KEY) {
+    next();
+    return;
+  }
+
+  res.status(401).json({ error: 'Control API key required' });
+}
 
 async function startServer() {
   const app = express();
@@ -39,7 +55,7 @@ async function startServer() {
     res.json({ detections: store.getDetections(limit), is_simulated: true });
   });
 
-  app.post('/api/simulate-detection', (_req: Request, res: Response) => {
+  app.post('/api/simulate-detection', requireControlApiKey, (_req: Request, res: Response) => {
     const detection = store.simulateDetection('OPERATOR');
     res.status(201).json({
       detection,
@@ -51,7 +67,7 @@ async function startServer() {
     res.json(store.getSonar());
   });
 
-  app.post('/api/sonar/scan', (_req: Request, res: Response) => {
+  app.post('/api/sonar/scan', requireControlApiKey, (_req: Request, res: Response) => {
     const reading = store.runSonarScan('OPERATOR');
     res.status(201).json({
       reading,
@@ -63,7 +79,7 @@ async function startServer() {
     res.json(store.getChamber());
   });
 
-  app.post('/api/chamber/adjust', (req: Request, res: Response) => {
+  app.post('/api/chamber/adjust', requireControlApiKey, (req: Request, res: Response) => {
     const delta = Number(req.body?.delta_kg);
     if (!Number.isFinite(delta) || delta < -500 || delta > 500) {
       res.status(400).json({ error: 'delta_kg must be a finite number between -500 and 500' });
@@ -81,22 +97,22 @@ async function startServer() {
     res.json(store.getGate());
   });
 
-  app.post('/api/gate/open', (_req: Request, res: Response) => {
+  app.post('/api/gate/open', requireControlApiKey, (_req: Request, res: Response) => {
     const gate = store.commandGate('OPEN');
     res.json({ gate, dashboard: store.getDashboardSnapshot() });
   });
 
-  app.post('/api/gate/close', (_req: Request, res: Response) => {
+  app.post('/api/gate/close', requireControlApiKey, (_req: Request, res: Response) => {
     const gate = store.commandGate('CLOSED');
     res.json({ gate, dashboard: store.getDashboardSnapshot() });
   });
 
-  app.post('/api/gate/stop', (_req: Request, res: Response) => {
+  app.post('/api/gate/stop', requireControlApiKey, (_req: Request, res: Response) => {
     const gate = store.commandGate('STOP');
     res.json({ gate, dashboard: store.getDashboardSnapshot() });
   });
 
-  app.post('/api/mode', (req: Request, res: Response) => {
+  app.post('/api/mode', requireControlApiKey, (req: Request, res: Response) => {
     const mode = String(req.body?.mode ?? '').toUpperCase() as OperatingMode;
     if (!VALID_MODES.has(mode)) {
       res.status(400).json({ error: 'mode must be SMART or MANUAL' });
@@ -113,7 +129,7 @@ async function startServer() {
     res.json({ events: store.getEvents({ type, severity, date }) });
   });
 
-  app.post('/api/events', (req: Request, res: Response) => {
+  app.post('/api/events', requireControlApiKey, (req: Request, res: Response) => {
     const event_type = typeof req.body?.event_type === 'string' ? req.body.event_type.trim() : '';
     const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
     const severity = (String(req.body?.severity ?? 'INFO').toUpperCase() as EventSeverity);
@@ -130,7 +146,7 @@ async function startServer() {
     res.status(201).json({ event, dashboard: store.getDashboardSnapshot() });
   });
 
-  app.delete('/api/events', (_req: Request, res: Response) => {
+  app.delete('/api/events', requireControlApiKey, (_req: Request, res: Response) => {
     const event = store.clearEvents();
     res.json({ cleared: true, event, dashboard: store.getDashboardSnapshot() });
   });
@@ -161,12 +177,12 @@ async function startServer() {
     res.json({ devices: store.getDevices() });
   });
 
-  app.post('/api/devices/refresh', (_req: Request, res: Response) => {
+  app.post('/api/devices/refresh', requireControlApiKey, (_req: Request, res: Response) => {
     const devices = store.refreshDevices();
     res.json({ devices, dashboard: store.getDashboardSnapshot() });
   });
 
-  app.post('/api/devices/:id/toggle', (req: Request, res: Response) => {
+  app.post('/api/devices/:id/toggle', requireControlApiKey, (req: Request, res: Response) => {
     const id = String(req.params.id ?? '').trim();
     if (!id || id.length > 64) {
       res.status(400).json({ error: 'Invalid device ID' });
@@ -184,13 +200,13 @@ async function startServer() {
     res.json({ notifications: store.getNotifications() });
   });
 
-  app.post('/api/notifications/read', (req: Request, res: Response) => {
+  app.post('/api/notifications/read', requireControlApiKey, (req: Request, res: Response) => {
     const id = typeof req.body?.id === 'string' ? req.body.id : undefined;
     const notifications = store.markNotificationsRead(id);
     res.json({ notifications, dashboard: store.getDashboardSnapshot() });
   });
 
-  app.post('/api/simulation', (req: Request, res: Response) => {
+  app.post('/api/simulation', requireControlApiKey, (req: Request, res: Response) => {
     const action = String(req.body?.action ?? '').toUpperCase();
     if (!['START', 'PAUSE', 'RESET', 'TICK'].includes(action)) {
       res.status(400).json({ error: 'action must be START, PAUSE, RESET, or TICK' });
@@ -204,7 +220,7 @@ async function startServer() {
     res.json(store.getSettings());
   });
 
-  app.post('/api/settings', (req: Request, res: Response) => {
+  app.post('/api/settings', requireControlApiKey, (req: Request, res: Response) => {
     const body = req.body ?? {};
     const update: Record<string, unknown> = {};
 
@@ -232,7 +248,7 @@ async function startServer() {
     res.json({ settings, dashboard: store.getDashboardSnapshot() });
   });
 
-  app.post('/api/reset', (_req: Request, res: Response) => {
+  app.post('/api/reset', requireControlApiKey, (_req: Request, res: Response) => {
     const dashboard = store.resetDemoData();
     res.json({ reset: true, dashboard });
   });

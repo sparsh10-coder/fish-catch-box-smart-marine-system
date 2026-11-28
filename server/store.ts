@@ -504,9 +504,14 @@ export class FishCatchBoxStore {
   private async syncTableToSupabase(table: string, row: Record<string, unknown>): Promise<void> {
     if (!this.supabase) return;
     try {
-      await this.supabase.from(table).insert(row);
-    } catch {
-      // Gracefully keep local demo store active if Supabase schema isn't migrated yet
+      const { error } = await this.supabase.from(table).insert(row);
+      if (error) {
+        console.error(`[SUPABASE] Failed to write ${table}: ${error.message}`);
+      }
+    } catch (error) {
+      console.error(
+        `[SUPABASE] Failed to write ${table}: ${error instanceof Error ? error.message : 'Unknown database error'}`
+      );
     }
   }
 
